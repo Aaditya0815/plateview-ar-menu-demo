@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PlateView — Interactive Three.js 3D &amp; WebAR Culinary Showcase</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo-mark">PV</div>
+      <div>
+        <div class="brand-title">PlateView <span class="badge-live">Three.js WebGL2 PBR Prototype</span></div>
+        <div class="brand-sub">Zero-Hardware 3D &amp; WebAR Culinary Platform &middot; Direct Bookings &middot; FSSAI 2.4.6 &middot; Banquets</div>
+      </div>
+    </div>
+    <nav class="mode-tabs" aria-label="Platform Mode">
+      <button class="tab-btn active" data-mode="tablet">Waiter-Tablet Co-Pilot</button>
+      <button class="tab-btn" data-mode="prebook">Pre-Booking Web Embed</button>
+      <button class="tab-btn" data-mode="banquet">Banquet &amp; Wedding</button>
+      <button class="tab-btn" data-mode="dashboard">Chef CMS &amp; ROI Calculator</button>
+    </nav>
+    <div class="lang-wrap">
+      <label for="langSelect">Language</label>
+      <select id="langSelect">
+        <option value="en">English</option>
+        <option value="hi">हिन्दी (Hindi)</option>
+        <option value="fr">Français</option>
+        <option value="ja">日本語 (Japanese)</option>
+      </select>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Guest / Waiter / Pre-Booking / Banquet Interactive 3D Workspace -->
+    <section id="showcaseView" class="showcase-grid">
+      <!-- Left Sidebar: Dish Selector -->
+      <aside class="panel menu-panel">
+        <div class="panel-head">
+          <div>
+            <div class="eyebrow" id="venueLabel">THE IMPERIAL PAVILION &middot; 5-STAR SPECIALTY</div>
+            <h2 id="menuHeading">Signature 3D Selections</h2>
+          </div>
+          <span class="pill-tag" id="modePill">45% Tablet Upsell</span>
+        </div>
+
+        <div class="context-banner" id="contextBanner">
+          <strong>Captain Co-Pilot:</strong> Tap a signature dish to preview 1:1 on the table, inspect plating layers, or check verified allergens.
+        </div>
+
+        <div id="dishList" class="dish-list"></div>
+
+        <div class="order-tray">
+          <div>
+            <div class="tray-title">Table Selection (<span id="trayCount">0</span>)</div>
+            <div class="tray-sub" id="traySavings">0 items queued &middot; Track direct ROI</div>
+          </div>
+          <button class="btn-primary" id="actionCtaBtn">Send to Table POS</button>
+        </div>
+      </aside>
+
+      <!-- Center: Live Three.js WebGL2 PBR Viewport -->
+      <section class="panel stage-panel">
+        <div class="stage-topbar">
+          <div class="stage-badges">
+            <span class="badge-chip ok" id="chefSignBadge">&#10003; Chef Approved &middot; Line-Plated</span>
+            <span class="badge-chip" id="scaleBadge">1:1 True Scale (&Oslash; 26 cm Plate)</span>
+          </div>
+          <div class="stage-controls">
+            <select id="lightSelect" class="ctrl-select" title="Dining Environment Lighting">
+              <option value="pass">Light: Kitchen Pass (CRI 97+)</option>
+              <option value="candle">Light: Candlelight (2700K)</option>
+              <option value="daylight">Light: Daylight Terrace</option>
+            </select>
+            <button class="ctrl-btn active" id="hotspotBtn" title="Toggle 3D Callout Pins">3D Pins: ON</button>
+            <button class="ctrl-btn" id="rulerBtn" title="Toggle 26 cm 1:1 Scale Ring">1:1 Ruler</button>
+            <button class="ctrl-btn" id="sopBtn" title="Explode Dish Layers for Kitchen SOP Training">Plating SOP</button>
+            <button class="ctrl-btn" id="spinBtn" title="Toggle Turntable Spin">Spin: ON</button>
+            <button class="ctrl-btn" id="resetCamBtn" title="Reset Camera">Reset</button>
+            <button class="ctrl-btn ar-btn" id="arModeBtn">Table AR View</button>
+          </div>
+        </div>
+
+        <div class="viewport-wrap" id="viewportWrap">
+          <!-- Live Webcam / Simulated Table AR Backdrop -->
+          <video id="arWebcam" autoplay playsinline muted class="ar-backdrop hidden"></video>
+          <div id="arSimBackdrop" class="ar-sim-backdrop hidden">
+            <div class="candle-glow"></div>
+            <div class="linen-table">
+              <div class="matte-coaster">
+                <span>PLATEVIEW MATTE SLAM ANCHOR</span>
+              </div>
+            </div>
+            <div class="ar-hud">
+              <span class="lock-dot"></span> SLAM Surface Locked on Matte Coaster &middot; Low-Light Tracking Active &middot; Scale 1:1
+            </div>
+          </div>
+
+          <canvas id="dishCanvas"></canvas>
+
+          <!-- Floating 3D-Projected Hotspot Pins -->
+          <div id="hotspotLayer" class="hotspot-layer"></div>
+
+          <!-- Active Hotspot Tooltip Card -->
+          <div id="hotspotCard" class="hotspot-card hidden">
+            <div class="hc-head">
+              <strong id="hcTitle"></strong>
+              <button id="hcClose" aria-label="Close">&times;</button>
+            </div>
+            <p id="hcBody"></p>
+          </div>
+
+          <!-- Plating SOP Layer Legend (shown when Explode Mode is active) -->
+          <div id="sopLegend" class="sop-legend hidden">
+            <div class="sop-title">Kitchen Pass Plating SOP (Exploded View)</div>
+            <ol id="sopSteps"></ol>
+          </div>
+
+          <div class="viewport-hint" id="viewportHint">
+            Drag to orbit 360&deg; &middot; Scroll to zoom &middot; Click 3D pins to inspect &middot; Asset: <span id="assetMeta">2.3 MB .GLB / .USDZ</span>
+          </div>
+        </div>
+
+        <div class="stage-footer">
+          <div class="kpi-mini">
+            <span class="k-lbl">4G Edge Load (R2)</span>
+            <span class="k-val" id="loadTimeVal">1.8s</span>
+          </div>
+          <div class="kpi-mini">
+            <span class="k-lbl">Polygon Budget</span>
+            <span class="k-val" id="polyVal">38,400 tris</span>
+          </div>
+          <div class="kpi-mini">
+            <span class="k-lbl">Offline Tablet Cache</span>
+            <span class="k-val">39.2 MB Ready</span>
+          </div>
+          <div class="kpi-mini">
+            <span class="k-lbl">3D Engine</span>
+            <span class="k-val">Three.js WebGL2 PBR</span>
+          </div>
+          <div class="kpi-mini">
+            <span class="k-lbl">Session Telemetry</span>
+            <span class="k-val" id="previewStatVal">1 preview logged</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Sidebar: Multilingual Details, FSSAI 2.4.6, Pairing & ROI -->
+      <aside class="panel detail-panel">
+        <div class="detail-scroll">
+          <div class="dish-header">
+            <div>
+              <div class="dish-cat" id="dishCategory">SIGNATURE MAIN</div>
+              <h2 id="dishTitle">Old Delhi Smoked Butter Chicken</h2>
+            </div>
+            <div class="price-box">
+              <div class="dish-price" id="dishPrice">₹2,450</div>
+              <div class="fssai-diet" id="dietBadge"><span class="veg-dot nonveg"></span> Non-Veg</div>
+            </div>
+          </div>
+
+          <p class="dish-desc" id="dishDesc"></p>
+
+          <div class="info-card">
+            <div class="info-head">Chef's Note &amp; Capture Standard</div>
+            <p id="chefNote"></p>
+          </div>
+
+          <div class="info-card">
+            <div class="info-head">FSSAI Rule 2.4.6 Nutrition &amp; Allergens</div>
+            <div class="fssai-row">
+              <div><strong id="kcalVal">740 kcal</strong> &middot; <span id="servingVal">380g</span></div>
+              <span class="verified-chip">Chef Recipe-Card Signed</span>
+            </div>
+            <div class="allergen-list" id="allergenList"></div>
+            <p class="fssai-ref">2,000 kcal daily energy reference. Please inform your captain of severe allergies.</p>
+          </div>
+
+          <div class="info-card">
+            <div class="info-head">Sommelier / Beverage Pairing (+Upsell)</div>
+            <div class="pairing-row">
+              <div>
+                <div class="pairing-name" id="pairingName"></div>
+                <div class="pairing-why" id="pairingWhy"></div>
+              </div>
+              <button class="btn-outline" id="addPairingBtn">+ Add</button>
+            </div>
+          </div>
+
+          <div class="info-card accent-card" id="wedgeCalloutCard">
+            <div class="info-head" id="wedgeCalloutTitle">Commercial Impact</div>
+            <p id="wedgeCalloutBody"></p>
+          </div>
+        </div>
+
+        <button class="btn-primary full-width" id="addDishBtn">+ Add Dish to Table Selection</button>
+      </aside>
+    </section>
+
+    <!-- Chef CMS & Interactive Venue ROI Calculator -->
+    <section id="dashboardView" class="dashboard-grid hidden">
+      <div class="dash-cards">
+        <div class="dash-kpi">
+          <div class="d-lbl">Waiter-Tablet Preview Rate</div>
+          <div class="d-val">44.2%</div>
+          <div class="d-sub">Base Target: 40–50% (vs. 12–18% subtle QR)</div>
+        </div>
+        <div class="dash-kpi">
+          <div class="d-lbl">Direct Booking Commission Saved</div>
+          <div class="d-val">₹52,920/mo</div>
+          <div class="d-sub">18 direct tables avoiding 25–42% aggregator cuts</div>
+        </div>
+        <div class="dash-kpi">
+          <div class="d-lbl">Signature Dish Order Lift</div>
+          <div class="d-val">+23.8%</div>
+          <div class="d-sub">Total Outlet AOV Lift: +4.6% (vs. 0.31% 1&times; BEP)</div>
+        </div>
+        <div class="dash-kpi">
+          <div class="d-lbl">5-Star Hotel SaaS Plan</div>
+          <div class="d-val">₹15,000/mo</div>
+          <div class="d-sub">₹65k setup &middot; 18% GST 100% ITC-offsettable</div>
+        </div>
+      </div>
+
+      <!-- Interactive Venue ROI & Break-Even Calculator -->
+      <div class="panel roi-panel">
+        <div class="panel-head">
+          <div>
+            <div class="eyebrow">INTERACTIVE UNIT-ECONOMICS SIMULATOR</div>
+            <h2>Live Venue Break-Even &amp; Aggregator Savings Calculator</h2>
+          </div>
+          <div class="tier-switch">
+            <button class="ctrl-btn active" data-tier="hotel" id="tierHotelBtn">5-Star Hotel (100% GST ITC)</button>
+            <button class="ctrl-btn" data-tier="standalone" id="tierStandaloneBtn">Standalone Fine-Dine (No ITC)</button>
+            <button class="ctrl-btn" data-tier="prepay" id="tierPrepayBtn">Standalone Annual Prepay (₹85k/yr)</button>
+          </div>
+        </div>
+        <div class="roi-grid">
+          <div class="roi-controls">
+            <div class="slider-row">
+              <div class="slider-lbl"><span>Monthly Dining Covers</span><strong id="roiCoversVal">2,700 covers</strong></div>
+              <input type="range" id="roiCovers" min="600" max="5000" step="100" value="2700" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-lbl"><span>Average Check / Cover (INR)</span><strong id="roiAovVal">₹3,500</strong></div>
+              <input type="range" id="roiAov" min="1500" max="6000" step="100" value="3500" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-lbl"><span>Direct Tables Won From Aggregators / Mo</span><strong id="roiDirectVal">12 tables</strong></div>
+              <input type="range" id="roiDirect" min="0" max="40" step="1" value="12" />
+            </div>
+          </div>
+          <div class="roi-outputs">
+            <div class="roi-stat"><span>Effective Monthly Cash Cost</span><strong id="outEffCost">₹20,417</strong></div>
+            <div class="roi-stat"><span>Extra Covers Needed for 1&times; Break-Even</span><strong id="outBepCovers">8.3 covers</strong></div>
+            <div class="roi-stat"><span>Total Outlet AOV Lift for 1&times; Break-Even</span><strong id="outBepLift" style="color:#166534;">0.31%</strong></div>
+            <div class="roi-stat"><span>Est. Monthly Aggregator Fees Saved (30% cut)</span><strong id="outAggSave" style="color:#1F3864;">₹37,800</strong></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel dash-table-panel">
+        <div class="panel-head">
+          <div>
+            <div class="eyebrow">CHEF SIGN-OFF &amp; MENU INVENTORY GOVERNANCE</div>
+            <h2>Live Dish Approval &amp; FSSAI Rule 2.4.6 Control</h2>
+          </div>
+          <span class="pill-tag">Syncs instantly to Pre-Booking Embed &amp; Waiter Tablets</span>
+        </div>
+        <table class="cms-table">
+          <thead>
+            <tr>
+              <th>Dish Name</th>
+              <th>Segment</th>
+              <th>Asset Size</th>
+              <th>Verified FSSAI Allergens</th>
+              <th>Chef Sign-Off</th>
+              <th>Availability</th>
+              <th>Inspect</th>
+            </tr>
+          </thead>
+          <tbody id="cmsTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <div id="modalOverlay" class="modal-overlay hidden">
+    <div class="modal-card">
+      <h3 id="modalTitle">Direct Booking &amp; Tasting Summary</h3>
+      <p id="modalBody"></p>
+      <button class="btn-primary" id="closeModalBtn">Close</button>
+    </div>
+  </div>
+
+  <!-- Local Offline-Bundled Three.js r147 + OrbitControls + RoomEnvironment -->
+  <script src="vendor/three.min.js"></script>
+  <script src="vendor/OrbitControls.js"></script>
+  <script src="vendor/RoomEnvironment.js"></script>
+  <script src="dish3d.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
